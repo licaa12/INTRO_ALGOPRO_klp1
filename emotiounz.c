@@ -12,11 +12,13 @@
 #define PASS_SIZE   30
 #define LINE_SIZE   200
 
-/* ================= STRUCT ================= */
+//  STRUCT  
 typedef struct {              
     char name[NAME_SIZE];
     char email[EMAIL_SIZE];
     char password[PASS_SIZE];
+    int  age;
+    char gender[7];           
 } User;
 
 typedef struct {              
@@ -31,7 +33,7 @@ typedef struct {
     char url[60];
 } Sound;
 
-/* ================= DATA (ARRAY) ================= */
+// DATA   
 char emotionNames[7][20] = {
     "Anxiety", "Angry", "Sad", "Nervous",
     "Overstimulate", "Loneliness", "Frustration"
@@ -174,7 +176,7 @@ Sound sounds[7][3][3] = {
     }
 };
 
-/* ================= FUNGSI INPUT ================= */
+//  INPUT USER 
 
 int readLine(char text[], int size) {
     int length;
@@ -239,18 +241,18 @@ int sameText(char a[], char b[]) {
     return a[i] == b[i];
 }
 
-/* ================= FUNGSI TAMPILAN ================= */
+// TAMPILAN
 void printLine(void) {
     printf("====================================\n");
 }
 
-/* ================= FILE PROCESSING: AKUN ================= */
+// FILE PROCESSING: AKUN  
 
 
 int loadUsers(User users[]) {
     FILE *file = fopen("users.txt", "r");
     char line[LINE_SIZE];
-    char *name, *email, *password;
+    char *name, *email, *password, *age, *gender;
     int count = 0;
 
     if (file == NULL) {
@@ -261,12 +263,21 @@ int loadUsers(User users[]) {
         name = strtok(line, "|");
         email = strtok(NULL, "|");
         password = strtok(NULL, "|");
+        age = strtok(NULL, "|");
+        gender = strtok(NULL, "|");
         if (name == NULL || email == NULL || password == NULL) {
             continue;
         }
         snprintf(users[count].name, NAME_SIZE, "%s", name);
         snprintf(users[count].email, EMAIL_SIZE, "%s", email);
         snprintf(users[count].password, PASS_SIZE, "%s", password);
+        if (age != NULL && gender != NULL) {
+            users[count].age = atoi(age);
+            snprintf(users[count].gender, 7, "%s", gender);
+        } else {                
+            users[count].age = 0;
+            snprintf(users[count].gender, 7, "%s", "-");
+        }
         count++;
     }
     fclose(file);
@@ -297,6 +308,7 @@ int validEmail(char email[]) {
 void registerUser(void) {
     User users[MAX_USER];
     User newUser;
+    char genderInput[LINE_SIZE];
     int count;
     FILE *file;
 
@@ -310,16 +322,24 @@ void registerUser(void) {
         printf("Penyimpanan pengguna penuh.\n");
         return;
     }
-
-    
+ 
     do {
         readText("Nama     : ", newUser.name, NAME_SIZE);
         if (strlen(newUser.name) == 0 || strchr(newUser.name, '|') != NULL) {
             printf("Nama tidak boleh kosong atau mengandung '|'.\n");
         }
     } while (strlen(newUser.name) == 0 || strchr(newUser.name, '|') != NULL);
+    newUser.age = readInt("Umur (1-100) : ", 1, 100);
 
-    
+    while (1) {
+        readText("Gender (female/male) : ", genderInput, LINE_SIZE);
+        if (strcmp(genderInput, "female") == 0 || strcmp(genderInput, "male") == 0) {
+            strcpy(newUser.gender, genderInput);   
+            break;
+        }
+        printf("Gender harus female atau male (huruf kecil semua).\n");
+    }
+   
     do {
         readText("Email    : ", newUser.email, EMAIL_SIZE);
         if (!validEmail(newUser.email)) {
@@ -344,7 +364,7 @@ void registerUser(void) {
         printf("Gagal membuka users.txt.\n");
         return;
     }
-    fprintf(file, "%s|%s|%s\n", newUser.name, newUser.email, newUser.password);
+    fprintf(file, "%s|%s|%s|%d|%s\n", newUser.name, newUser.email, newUser.password, newUser.age, newUser.gender);
     fclose(file);
     printf("Registrasi berhasil! Kembali ke menu utama.\n");
 }
@@ -384,7 +404,7 @@ int loginUser(char loggedEmail[]) {
     }
 }
 
-/* ================= FILE PROCESSING: RIWAYAT ================= */
+// FILE PROCESSING: RIWAYAT
 
 void saveHistory(char email[], int emotion, int score, int level) {
     FILE *file = fopen("history.txt", "a");
@@ -523,7 +543,7 @@ void searchHistory(char email[]) {
     }
 }
 
-/* ================= CHECK-IN ================= */
+// CHECK-IN
 
 int chooseEmotion(void) {
     int i;
@@ -612,7 +632,7 @@ void askSaveHistory(char email[], int emotion, int score, int level) {
     }
 }
 
-/* ================= SOUND ================= */
+// SOUND
 
 void openLink(char url[]) {
     HINSTANCE result = ShellExecuteA(NULL, "open", url, NULL, NULL, SW_SHOWNORMAL);
@@ -732,7 +752,40 @@ void audioLibrary(void) {
     }
 }
 
-/* ================= DASHBOARD & MAIN ================= */
+// DASHBOARD & MAIN
+
+void viewMyData(char email[]) {
+    User users[MAX_USER];
+    History list[MAX_HISTORY];
+    int userCount, historyCount, i;
+
+    userCount = loadUsers(users);
+    printLine();
+    printf("              DATA SAYA\n");
+    printLine();
+    printf("DATA DIRI\n");
+    for (i = 0; i < userCount; i++) {
+        if (sameText(users[i].email, email)) {
+            printf("Nama   : %s\n", users[i].name);
+            printf("Email  : %s\n", users[i].email);
+            if (users[i].age > 0) {
+                printf("Umur   : %d\n", users[i].age);
+            } else {
+                printf("Umur   : -\n");        
+            }
+            printf("Gender : %s\n", users[i].gender);
+        }
+    }
+
+    printf("\nHASIL REGULASI EMOSI\n");
+    historyCount = loadHistory(email, list);
+    if (historyCount == 0) {
+        printf("Belum ada riwayat.\n");
+        return;
+    }
+    printHistoryTable(list, historyCount);
+    sortHistory(email);
+}
 
 void dashboard(char email[]) {
     int choice;
@@ -744,22 +797,20 @@ void dashboard(char email[]) {
         printLine();
         printf("1. Check-in Emosi\n");
         printf("2. Pustaka Audio\n");
-        printf("3. Riwayat Check-in\n");
-        printf("4. Urutkan Riwayat\n");
-        printf("5. Cari Riwayat\n");
-        printf("6. Keluar Akun\n");
+        printf("3. Lihat Data \n");
+        printf("4. Cari Riwayat\n");
+        printf("5. Keluar Akun\n");
         printLine();
-        choice = readInt("Pilih menu : ", 1, 6);
+        choice = readInt("Pilih menu : ", 1, 5);
 
         switch (choice) {
             case 1: emotionalCheckIn(email); break;
             case 2: audioLibrary(); break;
-            case 3: viewHistory(email); break;
-            case 4: sortHistory(email); break;
-            case 5: searchHistory(email); break;
-            case 6: printf("Anda telah keluar dari akun.\n"); break;
+            case 3: viewMyData(email); break;
+            case 4: searchHistory(email); break;
+            case 5: printf("Anda telah keluar dari akun.\n"); break;
         }
-    } while (choice != 6);
+    } while (choice != 5);
 }
 
 int main(void) {
